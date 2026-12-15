@@ -1,0 +1,40 @@
+[project]
+name = "gpt2-from-scratch"
+version = "0.1.0"
+description = "A GPT-2 style LLM built from scratch: tokenizer, attention, training, fine-tuning, serving."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "safetensors>=0.4.5",
+    "tiktoken>=0.7",
+    "torch>=2.4",
+]
+
+[project.optional-dependencies]
+train = ["matplotlib>=3.8"]
+serve = ["fastapi>=0.115", "uvicorn>=0.30"]
+
+[dependency-groups]
+dev = ["httpx>=0.27", "pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gpt2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# `uv sync` installs the CPU build of PyTorch (~200 MB instead of several GB of CUDA).
+# On a GPU machine install with `pip install -e ".[train,serve]"`, which ignores this
+# section and gets the normal CUDA build from PyPI.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
