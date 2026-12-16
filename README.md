@@ -28,3 +28,13 @@ your own text with `--text file.txt`, and continue an earlier run with `--resume
 
 A single short story is enough to see learning happen, but far too little to learn English:
 the model ends up reciting the story. A useful model needs pretrained weights or much more text.
+
+## Use OpenAI's GPT-2 weights
+
+```bash
+uv run python -m gpt2.sample gpt2-small "The weather in Paris is"
+```
+
+The first run downloads the weights (0.5 GB) to `models/`. `gpt2-medium` (1.5 GB), `gpt2-large`
+(3.2 GB) and `gpt2-xl` (6.4 GB) work the same way. These models continue a text; they do not
+answer questions or follow instructions yet, and what they write is often untrue.
