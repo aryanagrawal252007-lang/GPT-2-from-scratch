@@ -50,3 +50,18 @@ This replaces the output layer of GPT-2 small with two labels and trains the las
 blocks on 898 text messages. On 258 messages it has never seen it is right 97.3% of the time,
 and it wrongly flags 1.5% of normal messages. Repeated messages are removed from the dataset
 first, so the test set contains no copies of training messages.
+
+## Fine-tune an assistant
+
+```bash
+uv run python -m gpt2.finetune_instruct
+uv run python -m gpt2.instruct runs/assistant/model.pt "What is the opposite of 'early'?"
+```
+
+This teaches GPT-2 small to answer requests, using 913 example questions and answers. LoRA
+keeps the 124 million original weights frozen and trains 2.7 million added ones, which are
+merged into the model at the end. It takes about 8 minutes on a laptop CPU and needs about
+2.6 GB of RAM. The command refuses to start if too little is free.
+
+The model learns the form of an answer, not new knowledge: many of its answers are wrong.
+Larger models (`--size gpt2-medium`) do better but need a GPU or much more memory.
