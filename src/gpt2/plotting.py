@@ -14,13 +14,13 @@ def plot_losses(history: list[dict], path: str | Path) -> None:
 
     epochs = [h["epoch"] for h in history]
     fig, ax = plt.subplots(figsize=(7, 4), dpi=150)
+    ends = []
     for key, label, color in (
         ("train_loss", "Training", TRAIN), ("val_loss", "Validation", VALIDATION)
     ):
         values = [h[key] for h in history]
         ax.plot(epochs, values, color=color, linewidth=2, solid_capstyle="round", label=label)
-        ax.annotate(f"{label} {values[-1]:.2f}", (epochs[-1], values[-1]), xytext=(8, 0),
-                    textcoords="offset points", va="center", color=INK, fontsize=9)
+        ends.append((values[-1], label))
     ax.set_title("Loss during training", loc="left", color=INK, fontsize=11)
     ax.set_xlabel("Epoch", color=MUTED)
     ax.set_ylabel("Cross entropy loss", color=MUTED)
@@ -32,5 +32,13 @@ def plot_losses(history: list[dict], path: str | Path) -> None:
     ax.spines[["top", "right", "left"]].set_visible(False)
     ax.spines["bottom"].set_color(GRID)
     ax.legend(frameon=False, labelcolor=INK, fontsize=9)
+
+    # Name each line at its end, pushing the two names apart if the lines finish close
+    (low, _), (high, _) = sorted(ends)
+    gap = (ax.transData.transform((0, high)) - ax.transData.transform((0, low)))[1] * 72 / fig.dpi
+    push = max(0, 13 - gap) / 2
+    for (value, label), offset in zip(sorted(ends), (-push, push)):
+        ax.annotate(f"{label} {value:.2f}", (epochs[-1], value), xytext=(8, offset),
+                    textcoords="offset points", va="center", color=INK, fontsize=9)
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)

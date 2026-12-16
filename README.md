@@ -38,3 +38,15 @@ uv run python -m gpt2.sample gpt2-small "The weather in Paris is"
 The first run downloads the weights (0.5 GB) to `models/`. `gpt2-medium` (1.5 GB), `gpt2-large`
 (3.2 GB) and `gpt2-xl` (6.4 GB) work the same way. These models continue a text; they do not
 answer questions or follow instructions yet, and what they write is often untrue.
+
+## Fine-tune a spam filter
+
+```bash
+uv run python -m gpt2.finetune_spam
+uv run python -m gpt2.classifier runs/spam/model.pt "You won a free prize, call now!"
+```
+
+This replaces the output layer of GPT-2 small with two labels and trains the last of its 12
+blocks on 898 text messages. On 258 messages it has never seen it is right 97.3% of the time,
+and it wrongly flags 1.5% of normal messages. Repeated messages are removed from the dataset
+first, so the test set contains no copies of training messages.

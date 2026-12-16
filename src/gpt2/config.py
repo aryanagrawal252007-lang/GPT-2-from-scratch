@@ -11,6 +11,7 @@ class GPTConfig:
     n_layers: int = 12
     qkv_bias: bool = False  # OpenAI's weights need True; modern LLMs use False
     tie_weights: bool = False  # reuse the token embedding as the output layer
+    num_classes: int | None = None  # set for a classifier: score labels, not next tokens
     # Separate dropout rates for the three places it is used (exercise 4.3)
     drop_emb: float = 0.1
     drop_attn: float = 0.1

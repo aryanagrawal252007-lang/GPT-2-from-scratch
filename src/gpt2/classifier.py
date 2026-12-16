@@ -1,0 +1,102 @@
+"""Turn a GPT into a text classifier.
+
+    python -m gpt2.classifier runs/spam/model.pt "You won a free prize, call now!"
+"""
+
+import argparse
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from .checkpoint import load_model, pick_device, read_checkpoint
+from .model import GPTModel
+from .tokenizers import END_OF_TEXT_ID, get_tokenizer
+
+PAD_ID = END_OF_TEXT_ID  # never occurs inside a message, see GPT2Tokenizer.encode
+
+
+def to_classifier(model: GPTModel, num_classes: int, trainable_blocks: int = 1) -> GPTModel:
+    """Replace the output layer and freeze everything except the top of the network.
+
+    The lower blocks hold general knowledge of English, which is already good. Training
+    only the last block(s) is much faster and less prone to overfitting.
+    """
+    for p in model.parameters():
+        p.requires_grad = False
+    model.out_head = nn.Linear(model.cfg.emb_dim, num_classes, device=model.device)
+    model.cfg = model.cfg.with_(num_classes=num_classes, tie_weights=False)
+    blocks = model.trf_blocks[len(model.trf_blocks) - trainable_blocks :]
+    for module in (*blocks, model.final_norm):
+        for p in module.parameters():
+            p.requires_grad = True
+    return model
+
+
+def pad_batch(token_lists: list[list[int]], max_length: int) -> torch.Tensor:
+    """Cut to `max_length`, then fill up to the longest text in this batch."""
+    token_lists = [ids[:max_length] or [PAD_ID] for ids in token_lists]
+    longest = max(map(len, token_lists))
+    return torch.tensor([ids + [PAD_ID] * (longest - len(ids)) for ids in token_lists])
+
+
+def class_logits(model: GPTModel, inputs: torch.Tensor) -> torch.Tensor:
+    """(batch, tokens) -> (batch, classes), read at the last real token of each text.
+
+    Attention only looks back, so the last token is the only one that has seen the whole
+    message. Reading there, and not at the padding, also means that padding cannot
+    influence the answer: a text gets the same score alone or in any batch.
+    """
+    last = ((inputs != PAD_ID).sum(dim=1) - 1).clamp(min=0)
+    return model(inputs)[torch.arange(len(inputs), device=inputs.device), last]
+
+
+def classification_loss(model, inputs, labels) -> torch.Tensor:
+    # Accuracy cannot be used for training: it jumps from wrong to right, so it has no
+    # gradient to follow. Cross entropy improves smoothly and takes accuracy along.
+    return F.cross_entropy(class_logits(model, inputs), labels)
+
+
+class TextClassifier:
+    """A trained model together with its tokenizer and label names."""
+
+    def __init__(self, model: GPTModel, labels: list[str]):
+        self.model = model.eval()
+        self.labels = labels
+        self.tokenizer = get_tokenizer()
+
+    @classmethod
+    def load(cls, path: str | Path, device="cpu") -> "TextClassifier":
+        return cls(load_model(path, device), read_checkpoint(path)["labels"])
+
+    @torch.inference_mode()
+    def __call__(self, texts: list[str], batch_size: int = 32) -> list[tuple[str, float]]:
+        """Return (label, probability) for every text, in the order given."""
+        ids = [self.tokenizer.encode(t) for t in texts]
+        results: list = [None] * len(texts)
+        # Texts of similar length go together, so little time is spent on padding
+        order = sorted(range(len(texts)), key=lambda i: len(ids[i]))
+        for start in range(0, len(order), batch_size):
+            chosen = order[start : start + batch_size]
+            inputs = pad_batch([ids[i] for i in chosen], self.model.cfg.context_length)
+            probs = torch.softmax(class_logits(self.model, inputs.to(self.model.device)), dim=-1)
+            best = probs.max(dim=-1)
+            for i, p, label in zip(chosen, best.values.tolist(), best.indices.tolist()):
+                results[i] = (self.labels[label], p)
+        return results
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(description="Classify texts with a fine-tuned model")
+    p.add_argument("model", help="file written by gpt2.finetune_spam")
+    p.add_argument("text", nargs="+")
+    args = p.parse_args(argv)
+    if not Path(args.model).is_file():
+        raise SystemExit(f"{args.model} does not exist: run python -m gpt2.finetune_spam first")
+    for text, (label, prob) in zip(args.text, TextClassifier.load(args.model, pick_device())(args.text)):
+        print(f"{label:>8} {prob:6.1%}  {text}")
+
+
+if __name__ == "__main__":
+    main()

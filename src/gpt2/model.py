@@ -74,7 +74,8 @@ class TransformerBlock(nn.Module):
 class GPTModel(nn.Module):
     """Token IDs (batch, tokens) -> logits (batch, tokens, vocab_size).
 
-    The logits at position i are the scores for what token i + 1 should be.
+    The logits at position i are the scores for what token i + 1 should be. With
+    `cfg.num_classes` set, they are scores for the labels instead: (batch, tokens, classes).
     """
 
     def __init__(self, cfg: GPTConfig):
@@ -85,11 +86,14 @@ class GPTModel(nn.Module):
         self.drop_emb = nn.Dropout(cfg.drop_emb)
         self.trf_blocks = nn.ModuleList(TransformerBlock(cfg) for _ in range(cfg.n_layers))
         self.final_norm = LayerNorm(cfg.emb_dim)
-        self.out_head = nn.Linear(cfg.emb_dim, cfg.vocab_size, bias=False)
-        if cfg.tie_weights:
-            # nn.Embedding starts with std 1, far too large for an output layer
-            nn.init.normal_(self.tok_emb.weight, std=0.02)
-            self.out_head.weight = self.tok_emb.weight
+        if cfg.num_classes is not None:
+            self.out_head = nn.Linear(cfg.emb_dim, cfg.num_classes)
+        else:
+            self.out_head = nn.Linear(cfg.emb_dim, cfg.vocab_size, bias=False)
+            if cfg.tie_weights:
+                # nn.Embedding starts with std 1, far too large for an output layer
+                nn.init.normal_(self.tok_emb.weight, std=0.02)
+                self.out_head.weight = self.tok_emb.weight
 
     @property
     def device(self) -> torch.device:
