@@ -1,4 +1,4 @@
-"""The GPT architecture (ch. 4)."""
+"""The GPT architecture """
 
 import math
 
