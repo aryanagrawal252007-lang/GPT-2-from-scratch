@@ -59,11 +59,16 @@ def classification_loss(model, inputs, labels) -> torch.Tensor:
 
 
 class TextClassifier:
-    """A trained model together with its tokenizer and label names."""
+    """A trained two-label model together with its tokenizer, label names and cut-off.
 
-    def __init__(self, model: GPTModel, labels: list[str]):
+    A text gets the second label ("spam") if its score reaches `threshold`. Raising it
+    means fewer false alarms but more missed spam.
+    """
+
+    def __init__(self, model: GPTModel, labels: list[str], threshold: float = 0.5):
         self.model = model.eval()
         self.labels = labels
+        self.threshold = threshold
         self.tokenizer = get_tokenizer()
 
     @classmethod
@@ -71,20 +76,23 @@ class TextClassifier:
         return cls(load_model(path, device), read_checkpoint(path)["labels"])
 
     @torch.inference_mode()
-    def __call__(self, texts: list[str], batch_size: int = 32) -> list[tuple[str, float]]:
-        """Return (label, probability) for every text, in the order given."""
+    def scores(self, texts: list[str], batch_size: int = 32) -> list[float]:
+        """Probability of the second label for every text, in the order given."""
         ids = [self.tokenizer.encode(t) for t in texts]
-        results: list = [None] * len(texts)
+        scores = [0.0] * len(texts)
         # Texts of similar length go together, so little time is spent on padding
         order = sorted(range(len(texts)), key=lambda i: len(ids[i]))
         for start in range(0, len(order), batch_size):
             chosen = order[start : start + batch_size]
             inputs = pad_batch([ids[i] for i in chosen], self.model.cfg.context_length)
             probs = torch.softmax(class_logits(self.model, inputs.to(self.model.device)), dim=-1)
-            best = probs.max(dim=-1)
-            for i, p, label in zip(chosen, best.values.tolist(), best.indices.tolist()):
-                results[i] = (self.labels[label], p)
-        return results
+            for i, p in zip(chosen, probs[:, 1].tolist()):
+                scores[i] = p
+        return scores
+
+    def __call__(self, texts: list[str]) -> list[tuple[str, float]]:
+        """Return (label, score) for every text."""
+        return [(self.labels[s >= self.threshold], s) for s in self.scores(texts)]
 
 
 def main(argv=None) -> None:
@@ -94,8 +102,9 @@ def main(argv=None) -> None:
     args = p.parse_args(argv)
     if not Path(args.model).is_file():
         raise SystemExit(f"{args.model} does not exist: run python -m gpt2.finetune_spam first")
-    for text, (label, prob) in zip(args.text, TextClassifier.load(args.model, pick_device())(args.text)):
-        print(f"{label:>8} {prob:6.1%}  {text}")
+    classifier = TextClassifier.load(args.model, pick_device())
+    for text, (label, score) in zip(args.text, classifier(args.text)):
+        print(f"{label:>8}  (spam score {score:4.0%})  {text}")
 
 
 if __name__ == "__main__":

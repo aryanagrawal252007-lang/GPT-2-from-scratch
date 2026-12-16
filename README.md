@@ -47,9 +47,22 @@ uv run python -m gpt2.classifier runs/spam/model.pt "You won a free prize, call 
 ```
 
 This replaces the output layer of GPT-2 small with two labels and trains the last of its 12
-blocks on 898 text messages. On 258 messages it has never seen it is right 97.3% of the time,
-and it wrongly flags 1.5% of normal messages. Repeated messages are removed from the dataset
-first, so the test set contains no copies of training messages.
+blocks. The messages come from the SMS Spam Collection (real but old), a generated set of modern
+Indian scams and bank messages, and hand-written examples. It needs about 1.5 GB of RAM.
+
+| Test, none of it used for training | Right | Spam missed | False alarms |
+|---|---|---|---|
+| 48 hand-written modern messages | 93.8% | 0 of 24 | 3 of 24 |
+| 172 generated messages of unseen kinds | 86.6% | 1 of 59 | 22 of 113 |
+| 258 old SMS messages | 96.1% | 7 of 129 | 3 of 129 |
+
+Its weak point is flagging genuine notifications of a kind it has not seen, so use it to warn,
+not to delete. To improve it, add real messages (without names, numbers or codes) to
+`src/gpt2/messages/extra-train.tsv` and train again with `--overwrite`.
+
+The generated set is downloaded from
+[Hugging Face](https://huggingface.co/datasets/Shade63/scam-classification-multiclass). It states
+no licence, so ask its author before using a model trained on it commercially.
 
 ## Fine-tune an assistant
 
