@@ -1,4 +1,4 @@
-"""Loss curves. Needs matplotlib, from the `train` extra."""
+"""Loss curves."""
 
 from pathlib import Path
 

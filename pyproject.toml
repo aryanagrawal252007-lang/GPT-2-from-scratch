@@ -5,15 +5,13 @@ description = "A GPT-2 style LLM built from scratch: tokenizer, attention, train
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "matplotlib>=3.8",
     "numpy>=1.26",
     "regex>=2024.5",
     "safetensors>=0.4.5",
     "tiktoken>=0.7",
     "torch>=2.4",
 ]
-
-[project.optional-dependencies]
-train = ["matplotlib>=3.8"]
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -29,7 +27,7 @@ packages = ["src/gpt2"]
 testpaths = ["tests"]
 
 # `uv sync` installs the CPU build of PyTorch (~200 MB instead of several GB of CUDA).
-# On a GPU machine install with `pip install -e ".[train]"`, which ignores this
+# On a GPU machine install with `pip install -e .`, which ignores this
 # section and gets the normal CUDA build from PyPI.
 [[tool.uv.index]]
 name = "pytorch-cpu"

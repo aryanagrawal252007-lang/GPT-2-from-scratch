@@ -1,9 +1,0 @@
-{
-  "release": "models-v1",
-  "files": {
-    "assistant": {
-      "name": "assistant.safetensors",
-      "sha256": "d4d4566f5829b521df27b0c4ea417e91cb463fcfe6a0e04f40ca4e57a5167fa4"
-    }
-  }
-}

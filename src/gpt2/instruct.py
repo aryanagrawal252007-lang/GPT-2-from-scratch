@@ -8,9 +8,8 @@ import argparse
 
 import torch
 
-from .checkpoint import load_model, pick_device
+from .checkpoint import find_checkpoint, load_model, pick_device
 from .generate import generate_ids
-from .published import ModelNotFound, find_model
 from .tokenizers import END_OF_TEXT_ID, StreamDecoder, get_tokenizer
 
 
@@ -46,8 +45,8 @@ def main(argv=None) -> None:
     args = p.parse_args(argv)
     tokenizer = get_tokenizer()
     try:
-        model = load_model(find_model(args.model), pick_device())
-    except ModelNotFound as error:
+        model = load_model(find_checkpoint(args.model), pick_device())
+    except FileNotFoundError as error:
         raise SystemExit(str(error))
     stream = StreamDecoder(tokenizer)
     for token in answer_ids(model, tokenizer, args.instruction, args.input,

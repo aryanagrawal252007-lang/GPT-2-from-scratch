@@ -5,24 +5,17 @@ A GPT-2 style language model built step by step in PyTorch, following Sebastian 
 
 ## Try it
 
-You need [uv](https://docs.astral.sh/uv/), [git](https://git-scm.com) and about 1.5 GB of free
+You need [uv](https://docs.astral.sh/uv/), [git](https://git-scm.com) and about 2 GB of free
 RAM. A GPU is not needed.
 
 ```bash
 git clone https://github.com/aryanagrawal252007-lang/GPT-2-from-scratch.git
 cd GPT-2-from-scratch
-uv run python -m gpt2.instruct assistant "What is the opposite of 'early'?"
-uv run python -m gpt2.instruct assistant "Rewrite the sentence in passive voice." --input "The chef cooks the meal."
+uv run python -m gpt2.explore "The sky is blue and the grass is"
 ```
 
-The first command installs what is needed and downloads the trained assistant (250 MB). It is a
-small model that has learned the form of an answer, so expect many wrong facts.
-
-### Look inside
-
-```bash
-uv run python -m gpt2.explore "The capital of France is"
-```
+The first run installs what is needed and downloads the weights that OpenAI published for GPT-2
+(0.5 GB). They run in the model built here.
 
 This follows your sentence through the model and explains every stage:
 
@@ -36,38 +29,38 @@ This follows your sentence through the model and explains every stage:
 | `surprise` | how well the model predicts each token of your text |
 | `answer` | the final chances, the effect of temperature, and a continuation |
 
-In this example, the blocks change their mind from "now" to "Paris":
+In this example, the model first wants to repeat "blue" and then decides on "green":
 
 ```
-  after block  8   ' now'           65%    ' also'           5%    ' still'          4%
-  after block  9   ' now'           37%    ' Paris'          7%    ' located'        6%
-  after block 10   ' Paris'         77%    ' France'        19%    ' Rome'           1%
+  after block  7   ' not'           38%    ' still'         12%    ' white'          5%
+  after block  8   ' blue'          40%    ' green'         24%    ' white'         11%
+  after block  9   ' blue'          41%    ' green'         35%    ' white'          7%
+  after block 10   ' green'         82%    ' blue'           4%    ' grass'          3%
 ```
 
-Attention connects words that belong together. In this sentence, one head lets "it" look 56% at
-"cat" and 25% at "mouse":
+Attention connects words that belong together. In this sentence, one head lets "it" look 51% at
+"cat" and 27% at "mouse":
 
 ```bash
 uv run python -m gpt2.explore "The cat that chased the mouse was hungry because it" --part attention
 ```
 
-Show several parts with `--part attention thinking`, choose a head with `--layer 5 --head 12`, and
-compare with the model before fine-tuning with `--model gpt2-small`.
+Show several parts with `--part attention thinking`, and choose a head with `--layer 5 --head 12`.
 
-### Models
+### All features
 
-The spam filter is not part of the download: [train it](#fine-tune-a-spam-filter) to use it. If
-you train your own models, they are used instead of the downloaded one.
+| Command | What it does | Takes |
+|---|---|---|
+| `uv run python -m gpt2.explore "text"` | shows the model from the inside | 5 seconds |
+| `uv run python -m gpt2.sample gpt2-small "text"` | continues a text | 5 seconds |
+| [`uv run python -m gpt2.pretrain`](#pretrain-a-small-model) | trains a small model from zero | 3 minutes |
+| [`uv run python -m gpt2.finetune_instruct`](#fine-tune-an-assistant) | creates an assistant that answers requests | 8 minutes |
+| [`uv run python -m gpt2.finetune_spam`](#fine-tune-a-spam-filter) | creates a spam filter | 13 minutes |
+| `uv run pytest` | tests everything | 1 minute |
 
-## Set up for training
-
-```bash
-uv sync --all-extras   # CPU build of PyTorch
-uv run pytest          # run the tests
-```
-
-On a machine with an NVIDIA GPU, use `pip install -e ".[train]"` in a virtual
-environment instead. That installs the CUDA build of PyTorch.
+Times are for a laptop without a GPU (Core i7-1360P), after the downloads. With an NVIDIA GPU, use
+`pip install -e .` in a virtual environment and leave out `uv run`. That installs the CUDA build of
+PyTorch.
 
 ## Pretrain a small model
 
@@ -133,12 +126,10 @@ merged into the model at the end. It takes about 8 minutes on a laptop CPU and n
 The model learns the form of an answer, not new knowledge: many of its answers are wrong.
 Larger models (`--size gpt2-medium`) do better but need a GPU or much more memory.
 
-## Publish your own models
+You can see the effect of training. "What is the capital of France?" is one of the example
+questions, and the chance of "Paris" rises from 3% to 74%:
 
 ```bash
-uv run python -m gpt2.publish assistant --release models-v2
+uv run python -m gpt2.explore "The capital of France is" --part answer
+uv run python -m gpt2.explore "The capital of France is" --part answer --model assistant
 ```
-
-This writes a half-size copy to `dist/` and its fingerprint to `src/gpt2/published.json`. Create a
-GitHub release with the same name, attach the file, then commit `published.json`. In a fork, also
-change `REPO` in `src/gpt2/published.py`.

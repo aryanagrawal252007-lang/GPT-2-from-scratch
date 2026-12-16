@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 from safetensors import safe_open
 
-from .checkpoint import load_model
+from .checkpoint import TRAINED, find_checkpoint, load_model
 from .config import GPTConfig, config_for
 from .data import download
 from .model import GPTModel
@@ -88,9 +88,10 @@ def load_gpt2(size: str = "gpt2-small", device="cpu", dropout: float = 0.0) -> G
 
 
 def load_any(name_or_path: str, device="cpu") -> GPTModel:
-    """Accepts "gpt2-small" and friends, or the path of one of our own checkpoints."""
+    """Accepts "gpt2-small" and friends, "assistant", "spam", or the path of a checkpoint."""
     if name_or_path in WEIGHTS:
         return load_gpt2(name_or_path, device)
-    if not Path(name_or_path).is_file():
-        raise FileNotFoundError(f"{name_or_path!r} is neither a file nor one of {', '.join(WEIGHTS)}")
-    return load_model(name_or_path, device)
+    if name_or_path not in TRAINED and not Path(name_or_path).is_file():
+        names = ", ".join([*WEIGHTS, *TRAINED])
+        raise FileNotFoundError(f"{name_or_path!r} is neither a file nor one of {names}")
+    return load_model(find_checkpoint(name_or_path), device)

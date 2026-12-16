@@ -26,8 +26,8 @@ def main(argv=None) -> None:
     tokenizer = get_tokenizer()
     try:
         model = load_any(args.model, pick_device())
-    except FileNotFoundError as error:
-        raise SystemExit(str(error))
+    except OSError as error:  # no such file, or no connection for the download
+        raise SystemExit(f"Could not load {args.model}: {error}")
     stream = StreamDecoder(tokenizer)
     print(args.prompt, end="", flush=True)
     for token in generate_ids(model, tokenizer.encode(args.prompt), args.max_new_tokens,

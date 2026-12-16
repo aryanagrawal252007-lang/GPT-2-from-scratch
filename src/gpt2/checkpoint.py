@@ -1,18 +1,17 @@
-"""Saving and loading models.
+"""Saving, finding and loading models."""
 
-    model.pt            our own training runs, full precision
-    model.safetensors   for sharing: half the size, see `export_model`
-"""
-
-import json
 from pathlib import Path
 
 import torch
-from safetensors import safe_open
-from safetensors.torch import save_file
 
 from .config import GPTConfig
 from .model import GPTModel
+
+# Where our training commands save their models: name -> (file, command that creates it)
+TRAINED = {
+    "assistant": (Path("runs/assistant/model.pt"), "gpt2.finetune_instruct"),
+    "spam": (Path("runs/spam/model.pt"), "gpt2.finetune_spam"),
+}
 
 
 def save_checkpoint(path: str | Path, model: GPTModel, **extra) -> None:
@@ -25,33 +24,18 @@ def save_checkpoint(path: str | Path, model: GPTModel, **extra) -> None:
     partial.replace(path)
 
 
-def export_model(checkpoint: str | Path, path: str | Path) -> None:
-    """Convert a checkpoint into a small file that is safe to share.
-
-    16 instead of 32 bits per number halves the download and does not change the answers
-    noticeably. Unlike a .pt file, a .safetensors file can only hold numbers and text.
-    """
-    saved = read_checkpoint(checkpoint)
-    weights = {name: w.half().contiguous() for name, w in saved.pop("model").items()}
-    if saved["config"]["tie_weights"]:
-        del weights["out_head.weight"]  # the same numbers as tok_emb.weight
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    save_file(weights, path, metadata={name: json.dumps(value) for name, value in saved.items()})
-
-
-def _read_exported(path: str | Path, device) -> dict:
-    with safe_open(path, framework="pt", device=str(device)) as f:
-        saved = {name: json.loads(value) for name, value in f.metadata().items()}
-        # CPUs compute much faster with 32 bits
-        weights = {name: f.get_tensor(name).float() for name in f.keys()}
-    if saved["config"]["tie_weights"]:
-        weights["out_head.weight"] = weights["tok_emb.weight"]
-    return {**saved, "model": weights}
+def find_checkpoint(name_or_path: str) -> Path:
+    """The file of a model you trained, given by name ("assistant", "spam") or path."""
+    path, command = TRAINED.get(name_or_path, (Path(name_or_path), None))
+    if path.is_file():
+        return path
+    if command:
+        raise FileNotFoundError(f"The {name_or_path} model has not been trained on this computer "
+                                f"yet. Train it with: uv run python -m {command}")
+    raise FileNotFoundError(f"{name_or_path!r} is neither a file nor one of {', '.join(TRAINED)}")
 
 
 def read_checkpoint(path: str | Path, device="cpu") -> dict:
-    if Path(path).suffix == ".safetensors":
-        return _read_exported(path, device)
     # weights_only=True refuses files that try to run code while being loaded
     # mmap reads each tensor from the file when it is first used, instead of all at once
     on_cpu = torch.device(device).type == "cpu"

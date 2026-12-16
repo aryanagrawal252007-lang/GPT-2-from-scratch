@@ -4,8 +4,10 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
+from gpt2.checkpoint import save_checkpoint
 from gpt2.config import SIZES, GPTConfig
 from gpt2.generate import generate_text
+from gpt2.model import GPTModel
 from gpt2.pretrained import MODELS_DIR, WEIGHTS, load_any, load_gpt2, load_weights_file
 from gpt2.tokenizers import get_tokenizer
 
@@ -64,6 +66,17 @@ def test_wrong_files_are_rejected(tmp_path):
         load_weights_file(tmp_path / "shape.safetensors", CFG)
     with pytest.raises(FileNotFoundError, match="neither a file"):
         load_any("gpt2-smal")
+
+
+def test_own_models_are_found_by_name(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(FileNotFoundError, match="gpt2.finetune_instruct"):
+        load_any("assistant")  # says how to create it
+    saved = GPTModel(CFG)
+    save_checkpoint("runs/assistant/model.pt", saved)
+    loaded = load_any("assistant")
+    assert torch.equal(loaded.tok_emb.weight, saved.tok_emb.weight)
+    assert loaded.out_head.weight is loaded.tok_emb.weight  # still shared after loading
 
 
 def test_every_openai_size_has_weights():

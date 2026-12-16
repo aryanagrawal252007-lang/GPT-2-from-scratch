@@ -10,9 +10,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .checkpoint import build_model, pick_device, read_checkpoint
+from .checkpoint import build_model, find_checkpoint, pick_device, read_checkpoint
 from .model import GPTModel
-from .published import ModelNotFound, find_model
 from .tokenizers import END_OF_TEXT_ID, get_tokenizer
 
 PAD_ID = END_OF_TEXT_ID  # never occurs inside a message, see GPT2Tokenizer.encode
@@ -103,8 +102,8 @@ def main(argv=None) -> None:
     p.add_argument("text", nargs="+")
     args = p.parse_args(argv)
     try:
-        classifier = TextClassifier.load(find_model(args.model), pick_device())
-    except ModelNotFound as error:
+        classifier = TextClassifier.load(find_checkpoint(args.model), pick_device())
+    except FileNotFoundError as error:
         raise SystemExit(str(error))
     for text, (label, score) in zip(args.text, classifier(args.text)):
         print(f"{label:>8}  (spam score {score:4.0%})  {text}")

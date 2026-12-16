@@ -1,8 +1,8 @@
 """Look inside the model while it reads a sentence, from text to the next word.
 
-    python -m gpt2.explore "The capital of France is"
-    python -m gpt2.explore "The capital of France is" --part attention --layer 5 --head 12
-    python -m gpt2.explore "The capital of France is" --model gpt2-small
+    python -m gpt2.explore "The sky is blue and the grass is"
+    python -m gpt2.explore "The sky is blue and the grass is" --part attention --layer 5 --head 12
+    python -m gpt2.explore "The capital of France is" --model assistant
 """
 
 import argparse
@@ -14,11 +14,10 @@ import torch
 import torch.nn.functional as F
 
 from .bpe import CHUNK, BPETokenizer
-from .checkpoint import load_model, pick_device
+from .checkpoint import pick_device
 from .generate import generate_ids
 from .model import GPTModel, count_parameters
-from .pretrained import WEIGHTS, load_gpt2
-from .published import ModelNotFound, find_model
+from .pretrained import load_any
 from .tokenizers import END_OF_TEXT_ID, get_tokenizer
 
 MAX_TOKENS = 60  # longer texts work, but their tables are unreadable
@@ -311,9 +310,10 @@ def main(argv=None) -> None:
     p = argparse.ArgumentParser(
         description="Look inside the model while it reads a sentence",
         epilog="parts: " + "; ".join(f"{name} = {text}" for name, text in PARTS.items()))
-    p.add_argument("text", nargs="?", default="The capital of France is",
+    p.add_argument("text", nargs="?", default="The sky is blue and the grass is",
                    help="best without the last word, so that the model has something to guess")
-    p.add_argument("--model", default="assistant", help='"assistant", "gpt2-small" or a model file')
+    p.add_argument("--model", default="gpt2-small",
+                   help='"gpt2-small", "assistant", "spam" or a model file')
     p.add_argument("--part", nargs="+", choices=PARTS, metavar="PART", help="show only these parts")
     p.add_argument("--layer", type=int, help="block for the attention table, from 1")
     p.add_argument("--head", type=int, help="head for the attention table, from 1")
@@ -324,12 +324,9 @@ def main(argv=None) -> None:
     if not 1 <= n_tokens <= MAX_TOKENS:
         raise SystemExit(f"The text has {n_tokens} tokens, please use 1 to {MAX_TOKENS}")
     try:
-        if args.model in WEIGHTS:
-            model = load_gpt2(args.model, pick_device())
-        else:
-            model = load_model(find_model(args.model), pick_device())
-    except ModelNotFound as error:
-        raise SystemExit(f"{error}\nThe original by OpenAI works too (0.5 GB): --model gpt2-small")
+        model = load_any(args.model, pick_device())
+    except OSError as error:  # no such file, or no connection for the download
+        raise SystemExit(f"Could not load {args.model}: {error}")
     for name, value, largest in (("--layer", args.layer, model.cfg.n_layers),
                                  ("--head", args.head, model.cfg.n_heads)):
         if value is not None and not 1 <= value <= largest:
