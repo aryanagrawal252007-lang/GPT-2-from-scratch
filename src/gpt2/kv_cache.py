@@ -3,8 +3,8 @@
 To generate token 101 the model needs the keys and values of tokens 1..100. They never
 change, so we store them. Each step then processes one token instead of 101.
 
-The cache has one row per conversation, and rows may have different lengths. That lets
-the server advance many users' conversations together in a single model call.
+The cache has one row per text, and rows may have different lengths, so several texts can
+be continued together in a single model call.
 """
 
 import numpy as np
@@ -24,23 +24,13 @@ class KVCache:
     def _zeros(shape, device):
         if torch.device(device).type == "cpu":
             # np.zeros only takes physical RAM once a page is written, so a large cache
-            # costs nothing until conversations really use it.
+            # costs nothing until a text really fills it.
             return torch.from_numpy(np.zeros(shape, dtype=np.float32))
         return torch.zeros(shape, device=device)
 
     def view(self, n_tokens: int, start: int = 0, n_rows: int | None = None) -> "CacheView":
         """Prepare to add `n_tokens` to rows start .. start + n_rows."""
         return CacheView(self, n_tokens, start, self.rows - start if n_rows is None else n_rows)
-
-    def move_row(self, src: int, dst: int) -> None:
-        """Copy a conversation to another row (the server keeps active rows packed)."""
-        n = int(self.lengths[src])
-        self.keys[:, dst, :, :n] = self.keys[:, src, :, :n]
-        self.values[:, dst, :, :n] = self.values[:, src, :, :n]
-        self.lengths[dst] = n
-
-    def reset_row(self, row: int) -> None:
-        self.lengths[row] = 0  # old values stay behind but the mask hides them
 
 
 class CacheView:

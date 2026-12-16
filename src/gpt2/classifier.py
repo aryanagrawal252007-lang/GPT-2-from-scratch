@@ -1,6 +1,6 @@
 """Turn a GPT into a text classifier.
 
-    python -m gpt2.classifier runs/spam/model.pt "You won a free prize, call now!"
+    python -m gpt2.classifier spam "You won a free prize, call now!"
 """
 
 import argparse
@@ -10,8 +10,9 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .checkpoint import load_model, pick_device, read_checkpoint
+from .checkpoint import build_model, pick_device, read_checkpoint
 from .model import GPTModel
+from .published import ModelNotFound, find_model
 from .tokenizers import END_OF_TEXT_ID, get_tokenizer
 
 PAD_ID = END_OF_TEXT_ID  # never occurs inside a message, see GPT2Tokenizer.encode
@@ -73,7 +74,8 @@ class TextClassifier:
 
     @classmethod
     def load(cls, path: str | Path, device="cpu") -> "TextClassifier":
-        return cls(load_model(path, device), read_checkpoint(path)["labels"])
+        saved = read_checkpoint(path)
+        return cls(build_model(saved, device), saved["labels"])
 
     @torch.inference_mode()
     def scores(self, texts: list[str], batch_size: int = 32) -> list[float]:
@@ -97,12 +99,13 @@ class TextClassifier:
 
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description="Classify texts with a fine-tuned model")
-    p.add_argument("model", help="file written by gpt2.finetune_spam")
+    p.add_argument("model", help='"spam", or a file written by gpt2.finetune_spam')
     p.add_argument("text", nargs="+")
     args = p.parse_args(argv)
-    if not Path(args.model).is_file():
-        raise SystemExit(f"{args.model} does not exist: run python -m gpt2.finetune_spam first")
-    classifier = TextClassifier.load(args.model, pick_device())
+    try:
+        classifier = TextClassifier.load(find_model(args.model), pick_device())
+    except ModelNotFound as error:
+        raise SystemExit(str(error))
     for text, (label, score) in zip(args.text, classifier(args.text)):
         print(f"{label:>8}  (spam score {score:4.0%})  {text}")
 

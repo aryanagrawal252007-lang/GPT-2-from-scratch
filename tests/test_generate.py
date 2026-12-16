@@ -15,7 +15,7 @@ def test_cache_matches_full_recompute(small_model):
 
 
 def test_cache_rows_of_different_length_do_not_mix(small_model):
-    """What the server relies on: batched users get the same scores as they would alone."""
+    """Texts processed together get the same scores as they would alone."""
     model = small_model
     prompts = [torch.randint(0, 97, (1, n)) for n in (3, 9, 6)]
     cache = KVCache(model.cfg, rows=3)

@@ -3,16 +3,32 @@
 A GPT-2 style language model built step by step in PyTorch, following Sebastian Raschka's
 *Build a Large Language Model (From Scratch)* ([book code](https://github.com/rasbt/LLMs-from-scratch)).
 
-## Setup
+## Try it
 
-Needs [uv](https://docs.astral.sh/uv/).
+You need [uv](https://docs.astral.sh/uv/), [git](https://git-scm.com) and about 1.5 GB of free
+RAM. A GPU is not needed.
+
+```bash
+git clone https://github.com/aryanagrawal252007-lang/GPT-2-from-scratch.git
+cd GPT-2-from-scratch
+uv run python -m gpt2.instruct assistant "What is the opposite of 'early'?"
+uv run python -m gpt2.instruct assistant "Rewrite the sentence in passive voice." --input "The chef cooks the meal."
+```
+
+The first command installs what is needed and downloads the trained assistant (250 MB). It is a
+small model that has learned the form of an answer, so expect many wrong facts.
+
+The spam filter is not part of the download: [train it](#fine-tune-a-spam-filter) to use it. If
+you train your own models, they are used instead of the downloaded one.
+
+## Set up for training
 
 ```bash
 uv sync --all-extras   # CPU build of PyTorch
 uv run pytest          # run the tests
 ```
 
-On a machine with an NVIDIA GPU, use `pip install -e ".[train,serve]"` in a virtual
+On a machine with an NVIDIA GPU, use `pip install -e ".[train]"` in a virtual
 environment instead. That installs the CUDA build of PyTorch.
 
 ## Pretrain a small model
@@ -43,7 +59,7 @@ answer questions or follow instructions yet, and what they write is often untrue
 
 ```bash
 uv run python -m gpt2.finetune_spam
-uv run python -m gpt2.classifier runs/spam/model.pt "You won a free prize, call now!"
+uv run python -m gpt2.classifier spam "You won a free prize, call now!"
 ```
 
 This replaces the output layer of GPT-2 small with two labels and trains the last of its 12
@@ -68,7 +84,7 @@ no licence, so ask its author before using a model trained on it commercially.
 
 ```bash
 uv run python -m gpt2.finetune_instruct
-uv run python -m gpt2.instruct runs/assistant/model.pt "What is the opposite of 'early'?"
+uv run python -m gpt2.instruct assistant "What is the opposite of 'early'?"
 ```
 
 This teaches GPT-2 small to answer requests, using 913 example questions and answers. LoRA
@@ -78,3 +94,13 @@ merged into the model at the end. It takes about 8 minutes on a laptop CPU and n
 
 The model learns the form of an answer, not new knowledge: many of its answers are wrong.
 Larger models (`--size gpt2-medium`) do better but need a GPU or much more memory.
+
+## Publish your own models
+
+```bash
+uv run python -m gpt2.publish assistant --release models-v2
+```
+
+This writes a half-size copy to `dist/` and its fingerprint to `src/gpt2/published.json`. Create a
+GitHub release with the same name, attach the file, then commit `published.json`. In a fork, also
+change `REPO` in `src/gpt2/published.py`.

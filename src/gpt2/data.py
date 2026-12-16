@@ -1,5 +1,6 @@
 """Downloads, and the sliding-window dataset for pretraining (ch. 2.6)."""
 
+import hashlib
 import os
 import urllib.request
 from pathlib import Path
@@ -15,8 +16,9 @@ INSTRUCTIONS_URL = f"{_BOOK_REPO}/ch07/01_main-chapter-code/instruction-data.jso
 SMS_SPAM_URL = "https://archive.ics.uci.edu/static/public/228/sms+spam+collection.zip"
 
 
-def download(url: str, dest: Path) -> Path:
-    """Fetch a file once. A partial download never ends up at `dest`."""
+def download(url: str, dest: Path, sha256: str | None = None) -> Path:
+    """Fetch a file once. A partial download never ends up at `dest`, and neither does a
+    file that differs from the one whose `sha256` fingerprint we know."""
     dest = Path(dest)
     if dest.exists():
         return dest
@@ -24,9 +26,10 @@ def download(url: str, dest: Path) -> Path:
     partial = dest.with_name(dest.name + ".part")
     with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as out:
         expected = int(response.headers.get("Content-Length") or 0)
-        done = 0
+        done, fingerprint = 0, hashlib.sha256()
         while chunk := response.read(1 << 20):
             out.write(chunk)
+            fingerprint.update(chunk)
             done += len(chunk)
             if expected > 50e6:
                 print(f"\r{dest.name}: {done / 1e6:.0f}/{expected / 1e6:.0f} MB", end="", flush=True)
@@ -35,6 +38,9 @@ def download(url: str, dest: Path) -> Path:
     if expected and done != expected:
         partial.unlink()
         raise OSError(f"{url}: got {done} of {expected} bytes")
+    if sha256 and fingerprint.hexdigest() != sha256:
+        partial.unlink()
+        raise OSError(f"{url}: the file is damaged or was replaced, so it was deleted")
     partial.rename(dest)
     return dest
 
