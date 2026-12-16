@@ -1,5 +1,6 @@
 
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 
 import regex  # like the built-in `re`, plus \p{L} for "a letter in any language"
@@ -132,16 +133,22 @@ class BPETokenizer:
             ids += self._encode_chunk(chunk)
         return ids
 
-    def _encode_chunk(self, chunk: str) -> list[int]:
-        if chunk in self._chunk_cache:
-            return self._chunk_cache[chunk]
+    def merge_steps(self, chunk: str) -> Iterator[list[int]]:
+        """Yield the IDs of one chunk: first its single bytes, then after every merge."""
         ids = [BYTE_TO_ID[b] for b in chunk.encode("utf-8")]
+        yield ids
         while len(ids) > 1:
             # Replay the merges in the order they were learned: lowest new ID first
             pair = min(zip(ids, ids[1:]), key=lambda p: self.merges.get(p, float("inf")))
             if pair not in self.merges:
                 break  # nothing left to merge
             ids = merge(ids, pair, self.merges[pair])
+            yield ids
+
+    def _encode_chunk(self, chunk: str) -> list[int]:
+        if chunk in self._chunk_cache:
+            return self._chunk_cache[chunk]
+        *_, ids = self.merge_steps(chunk)
         if len(self._chunk_cache) < 50_000:  # bounded, so odd input cannot fill memory
             self._chunk_cache[chunk] = ids
         return ids

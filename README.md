@@ -18,6 +18,44 @@ uv run python -m gpt2.instruct assistant "Rewrite the sentence in passive voice.
 The first command installs what is needed and downloads the trained assistant (250 MB). It is a
 small model that has learned the form of an answer, so expect many wrong facts.
 
+### Look inside
+
+```bash
+uv run python -m gpt2.explore "The capital of France is"
+```
+
+This follows your sentence through the model and explains every stage:
+
+| Part | Shows |
+|---|---|
+| `tokens` | how the text is cut into tokens, and how byte pair encoding builds a word |
+| `embeddings` | the numbers behind a token, and the tokens with the most similar ones |
+| `layers` | every part of the model with its size and number of parameters |
+| `attention` | which tokens look at which, for every block and head |
+| `thinking` | how the guess for the next token develops from block to block |
+| `surprise` | how well the model predicts each token of your text |
+| `answer` | the final chances, the effect of temperature, and a continuation |
+
+In this example, the blocks change their mind from "now" to "Paris":
+
+```
+  after block  8   ' now'           65%    ' also'           5%    ' still'          4%
+  after block  9   ' now'           37%    ' Paris'          7%    ' located'        6%
+  after block 10   ' Paris'         77%    ' France'        19%    ' Rome'           1%
+```
+
+Attention connects words that belong together. In this sentence, one head lets "it" look 56% at
+"cat" and 25% at "mouse":
+
+```bash
+uv run python -m gpt2.explore "The cat that chased the mouse was hungry because it" --part attention
+```
+
+Show several parts with `--part attention thinking`, choose a head with `--layer 5 --head 12`, and
+compare with the model before fine-tuning with `--model gpt2-small`.
+
+### Models
+
 The spam filter is not part of the download: [train it](#fine-tune-a-spam-filter) to use it. If
 you train your own models, they are used instead of the downloaded one.
 
